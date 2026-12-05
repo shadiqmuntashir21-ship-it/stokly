@@ -36,7 +36,7 @@ export default async function OwnerFinance({searchParams}:{searchParams:Promise<
   <Panel title="HPP produksi GO per produk" detail="Biaya bahan baku dan biaya produksi yang ditautkan; belum termasuk biaya yang tidak tercatat">
    <div className="table-wrap"><table><thead><tr><th>Produk hasil</th><th>Jumlah</th><th>Biaya teralokasi</th><th>Rata-rata per unit</th></tr></thead><tbody>
     {dailyHpp.map(x=><tr key={x.product}><td>{x.product}</td><td>{x.qty}</td><td>{rupiah(x.cost)}</td><td>{rupiah(x.unit_cost)}</td></tr>)}
-   </tbody></table></div><p className="form-hint">Biaya produksi lain (upah langsung, kemasan, dan overhead) belum otomatis dikapitalisasi ke stok hariannya; bukan laporan laba bersih final.</p>
+   </tbody></table></div><p className="form-hint">Biaya yang dipilih saat produksi sudah masuk alokasi HPP. Biaya yang belum ditautkan tidak termasuk. Ini bukan HPP barang terjual atau laba bersih final.</p>
   </Panel>
   <Panel title="Biaya menurut klasifikasi">
    <div className="table-wrap"><table><thead><tr><th>Jenis biaya</th><th>Nominal periode</th></tr></thead><tbody>{expenses.map(x=><tr key={x.cost_class}><td>{x.cost_class}</td><td>{rupiah(x.amount)}</td></tr>)}</tbody></table></div>
