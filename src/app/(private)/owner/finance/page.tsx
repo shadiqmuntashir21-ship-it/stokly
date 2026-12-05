@@ -10,7 +10,7 @@ export default async function OwnerFinance({searchParams}:{searchParams:Promise<
  const [m,hpp,cost,expenses,dailyHpp,cashSpending]=await Promise.all([
   ownerMoney(period),ownerProductHpp(),ownerCostReadiness(),
   query<{cost_class:string;amount:string}>(`SELECT c.cost_class,SUM(e.amount)::text amount FROM expense_entries e JOIN expense_categories c ON c.code=e.category_code WHERE ($1::date IS NULL OR e.incurred_on>=$1) AND ($2::date IS NULL OR e.incurred_on<=$2) GROUP BY c.cost_class ORDER BY c.cost_class`,[period.from,period.to]),
-  query<{product:string;qty:number;cost:string;unit_cost:string}>("SELECT p.name product,SUM(o.quantity)::int qty,ROUND(SUM(o.quantity*o.unit_cost),2)::text cost,ROUND(SUM(o.quantity*o.unit_cost)/NULLIF(SUM(o.quantity),0),2)::text unit_cost FROM coconut_production_day_outputs o JOIN products p ON p.id=o.product_id JOIN coconut_production_days d ON d.id=o.production_id WHERE ($1::date IS NULL OR d.production_date>=$1) AND ($2::date IS NULL OR d.production_date<=$2) GROUP BY p.name ORDER BY p.name",[period.from,period.to]),
+  query<{product:string;qty:number;cost:string;unit_cost:string}>("SELECT p.name product,SUM(o.quantity)::int qty,ROUND(SUM(COALESCE(o.allocated_cost,o.quantity*o.unit_cost)),2)::text cost,ROUND(SUM(COALESCE(o.allocated_cost,o.quantity*o.unit_cost))/NULLIF(SUM(o.quantity),0),2)::text unit_cost FROM coconut_production_day_outputs o JOIN products p ON p.id=o.product_id JOIN coconut_production_days d ON d.id=o.production_id WHERE ($1::date IS NULL OR d.production_date>=$1) AND ($2::date IS NULL OR d.production_date<=$2) GROUP BY p.name ORDER BY p.name",[period.from,period.to]),
   query<{wallet:string;category:string;amount:string}>(`SELECT CASE WHEN category LIKE 'KAS BESAR:%' THEN 'Kas Besar' ELSE 'Kas Kecil' END wallet,regexp_replace(category,'^KAS BESAR: ','') category,SUM(amount)::text amount FROM cash_ledger_entries WHERE voided_at IS NULL AND direction='OUT' AND ($1::date IS NULL OR entry_date>=$1) AND ($2::date IS NULL OR entry_date<=$2) GROUP BY 1,2 ORDER BY 1,2`,[period.from,period.to])
  ]);
  const supplierDebt=(await query<{due:string;unverified:number}>("SELECT COALESCE(SUM(due),0)::text due,COUNT(*) FILTER(WHERE NOT payment_tracking AND active_lines>0)::int unverified FROM v_go_purchase_payment_summary"))[0];
@@ -33,8 +33,8 @@ export default async function OwnerFinance({searchParams}:{searchParams:Promise<
    <p className="form-hint">Angka di atas merupakan biaya rata-rata hasil produksi yang sudah teralokasi, bukan HPP barang terjual. Stok lama, koreksi stok dan retur belum mempunyai lapisan biaya FIFO, sehingga margin outlet serta laba bersih belum dapat dihitung secara akuntabel.</p>
    <p><Link href="/costing">Atur alokasi HPP per proses →</Link></p>
   </Panel>
-  <Panel title="HPP bahan baku produksi GO (tanpa pilihan batch)" detail="Alokasi otomatis dari pembelian & QC yang sudah dicatat">
-   <div className="table-wrap"><table><thead><tr><th>Produk hasil</th><th>Jumlah</th><th>Biaya bahan baku</th><th>Rata-rata per unit</th></tr></thead><tbody>
+  <Panel title="HPP produksi GO per produk" detail="Biaya bahan baku dan biaya produksi yang ditautkan; belum termasuk biaya yang tidak tercatat">
+   <div className="table-wrap"><table><thead><tr><th>Produk hasil</th><th>Jumlah</th><th>Biaya teralokasi</th><th>Rata-rata per unit</th></tr></thead><tbody>
     {dailyHpp.map(x=><tr key={x.product}><td>{x.product}</td><td>{x.qty}</td><td>{rupiah(x.cost)}</td><td>{rupiah(x.unit_cost)}</td></tr>)}
    </tbody></table></div><p className="form-hint">Biaya produksi lain (upah langsung, kemasan, dan overhead) belum otomatis dikapitalisasi ke stok hariannya; bukan laporan laba bersih final.</p>
   </Panel>
