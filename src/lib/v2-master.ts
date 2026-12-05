@@ -31,7 +31,7 @@ export function money(v:number){return Number.isFinite(v)&&v>=0&&v<=1e12&&Math.r
 export function quantity(v:number){return Number.isSafeInteger(v)&&v>=0&&v<=100000000}
 export async function saveProduct(data:{id?:string;name:string;category:string;unit:string;description:string;minStock:number},actor:string){
  if(!data.name.trim()||!quantity(data.minStock))throw new BusinessError("Nama produk dan stok minimum harus valid.");
- if(!["PCS","BUTIR","KG","LITER","CUP","PACK"].includes(data.unit))throw new BusinessError("Satuan tidak tersedia.");
+ if(!["PCS","BUTIR","KG","LITER","CUP","PACK","ML"].includes(data.unit))throw new BusinessError("Satuan tidak tersedia.");
  await transaction(async c=>{
   if(data.id){
    const old=await c.query("SELECT id FROM products WHERE id=$1 AND active=true FOR UPDATE",[data.id]);

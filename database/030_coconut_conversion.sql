@@ -1,0 +1,22 @@
+-- Additive conversion schema; retain historical IDs and transactions.
+ALTER TABLE coconut_production_days ADD COLUMN IF NOT EXISTS production_mode text NOT NULL DEFAULT 'legacy';
+ALTER TABLE coconut_production_days ADD COLUMN IF NOT EXISTS source_grade_id uuid REFERENCES coconut_grades(id);
+ALTER TABLE coconut_production_days ADD COLUMN IF NOT EXISTS meat_grams integer;
+ALTER TABLE coconut_production_days ADD COLUMN IF NOT EXISTS water_ml integer;
+ALTER TABLE coconut_production_days ADD COLUMN IF NOT EXISTS meat_loss_grams integer;
+ALTER TABLE coconut_production_days ADD COLUMN IF NOT EXISTS water_loss_ml integer;
+ALTER TABLE coconut_production_days ADD COLUMN IF NOT EXISTS serut_grams integer;
+ALTER TABLE coconut_production_days ADD COLUMN IF NOT EXISTS cup_meat_grams integer;
+ALTER TABLE coconut_production_days ADD COLUMN IF NOT EXISTS cup_water_ml integer;
+ALTER TABLE coconut_production_days ADD COLUMN IF NOT EXISTS additional_cost numeric(16,2) NOT NULL DEFAULT 0;
+ALTER TABLE coconut_production_day_outputs ADD COLUMN IF NOT EXISTS allocated_cost numeric(16,2);
+ALTER TABLE coconut_production_day_outputs ADD COLUMN IF NOT EXISTS sale_price_snapshot numeric(16,2);
+ALTER TABLE coconut_production_day_outputs ADD COLUMN IF NOT EXISTS share_basis_points integer;
+CREATE TABLE IF NOT EXISTS coconut_day_expense_allocations (expense_id uuid PRIMARY KEY REFERENCES expense_entries(id), production_id uuid NOT NULL REFERENCES coconut_production_days(id), amount numeric(16,2) NOT NULL CHECK(amount>0));
+INSERT INTO coconut_grades(code,name,notes) VALUES('GRADE-D','Kelapa Hasil QC','Layak olah untuk serut dan cup, bukan afkir') ON CONFLICT(code) DO NOTHING;
+UPDATE coconut_grades SET name='Kelapa Makan Full' WHERE code='GRADE-A' AND name='MAKAN FULL';
+UPDATE coconut_grades SET name='Kelapa Tar' WHERE code='GRADE-B' AND name='KELAPA TAR/SERUT';
+UPDATE coconut_grades SET name='Kelapa Tipis' WHERE code='GRADE-C' AND name='Grade C';
+INSERT INTO products(sku,name,category,unit,description,min_stock,price) VALUES('GO-KELAPA-TIPIS','Kelapa Tipis','Kelapa','BUTIR','Kelapa utuh grade tipis',0,0),('GO-AIR-KELAPA','Air Kelapa','Kelapa','ML','Harga dan kuantitas per mL, 1000 mL = 1 liter',0,0) ON CONFLICT(sku) DO NOTHING;
+INSERT INTO inventory_balances(product_id,quantity) SELECT id,0 FROM products WHERE sku IN ('GO-KELAPA-TIPIS','GO-AIR-KELAPA','GO-MAKAN-FULL','GO-KELAPA-TAR','GO-SERUT','PRD-003') ON CONFLICT(product_id) DO NOTHING;
+UPDATE products SET active=true WHERE sku IN ('GO-MAKAN-FULL','GO-KELAPA-TAR');

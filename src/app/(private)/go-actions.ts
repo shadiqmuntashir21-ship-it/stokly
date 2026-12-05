@@ -4,7 +4,7 @@ import {requireActor,requireOwner} from "@/lib/access";
 import {safeWrite} from "@/lib/safe-action";
 import {BusinessError} from "@/lib/operations";
 import {setOpeningBalance} from "@/lib/operational-cash";
-import {recordCombinedPurchase,recordDailyProduction,registerVoidReceipt,createCashEntry,addInventoryAsset,moveInventoryAsset} from "@/lib/kelapa-go-operations";
+import {recordCombinedPurchase,registerVoidReceipt,createCashEntry,addInventoryAsset,moveInventoryAsset} from "@/lib/kelapa-go-operations";
 import {revalidatePath} from "next/cache";
 import {redirect} from "next/navigation";
 const s=(f:FormData,k:string)=>String(f.get(k)||"");
@@ -20,16 +20,9 @@ export async function combinedPurchaseAction(_previous:{error:string},f:FormData
  revalidatePath("/cash");revalidatePath("/expenses");revalidatePath("/owner/finance");revalidatePath("/procurement");revalidatePath("/qc");revalidatePath("/production");revalidatePath("/dashboard");revalidatePath("/owner");
  redirect("/procurement?success=1");
 }
-export async function dailyProductionAction(f:FormData){
- const actor=await requireActor(["owner","admin"]);
- let outputs:unknown;try{outputs=JSON.parse(s(f,"outputs"));}catch{redirect("/production?error=Hasil%20produksi%20tidak%20valid");}
- if(!Array.isArray(outputs))redirect("/production?error=Hasil%20produksi%20tidak%20valid");
- await safeWrite("/production",()=>recordDailyProduction({
-  requestKey:s(f,"requestKey"),date:s(f,"date"),used:Number(f.get("used")),damaged:Number(f.get("damaged")),
-  note:s(f,"note"),outputs:outputs.map(x=>({productId:String(x.productId||""),quantity:Number(x.quantity)}))
- },actor.id));
- revalidatePath("/production");revalidatePath("/products");revalidatePath("/orders");revalidatePath("/dashboard");revalidatePath("/owner");
- redirect("/production?success=1");
+export async function dailyProductionAction(_f:FormData){
+ await requireActor(["owner","admin"]);
+ redirect("/production?error="+encodeURIComponent("Form produksi lama tidak berlaku. Muat ulang halaman dan pilih grade."));
 }
 export async function voidReceiptAction(f:FormData){
  const actor=await requireActor(["owner","admin"]);
