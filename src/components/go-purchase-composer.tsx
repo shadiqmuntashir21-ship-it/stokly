@@ -14,8 +14,9 @@ export function GoPurchaseComposer({suppliers,grades,prices,requestKey,date,avai
  const [status,setStatus]=useState(canPay?"":"unpaid");
  const [purchaseDate,setPurchaseDate]=useState(date);
  const [note,setNote]=useState("");
- const [result,formAction,pending]=useActionState(combinedPurchaseAction,{error:""});
- const [wallet,setWallet]=useState(canUse("SMALL")?"SMALL":canUse("LARGE")?"LARGE":"SMALL");
+ const [stableRequestKey]=useState(requestKey);
+ const [result,formAction,pending]=useActionState(combinedPurchaseAction,{error:"",groupId:null});
+ const [wallet,setWallet]=useState("");
  const [partial,setPartial]=useState(0);
  const [split,setSplit]=useState(0);
  const [lines,setLines]=useState<Line[]>([{gradeId:"",quantity:1,unitPrice:0,passed:0,rejected:0}]);
@@ -33,19 +34,21 @@ export function GoPurchaseComposer({suppliers,grades,prices,requestKey,date,avai
  });
  if(new Set(lines.map(x=>x.gradeId).filter(Boolean)).size!==lines.filter(x=>x.gradeId).length)issues.push("Grade tidak boleh diulang.");
  if(!status)issues.push("Pilih status pembayaran.");
+ if(status&&status!=="unpaid"&&!wallet)issues.push("Pilih sumber dana pembayaran.");
  const total=lines.reduce((s,x)=>s+Math.round(x.unitPrice*100)*x.quantity,0)/100;
  const paid=status==="paid"?total:status==="partial"?partial:0;
  const small=status==="unpaid"?0:wallet==="SMALL"?paid:wallet==="BOTH"?split:0;
  const large=status==="unpaid"?0:wallet==="LARGE"?paid:wallet==="BOTH"?Math.round((paid-split)*100)/100:0;
  const fundingError=purchaseFundingError(available,small,large);
- const paymentValid=paymentSplitValid(status,total,small,large)&&!fundingError;
+ const paymentValid=paymentSplitValid(status,total,small,large)&&!fundingError&&(status==="unpaid"||!!wallet);
  if(status&&!paymentValid&&!fundingError)issues.push("Nominal pembayaran tidak sesuai status dan total pembelian.");
  if(fundingError)issues.push(fundingError);
  const valid=issues.length===0;
  const suggestedWallet=paid>0&&available.SMALL!==null&&available.SMALL>=paid?"SMALL":paid>0&&available.LARGE!==null&&available.LARGE>=paid?"LARGE":null;
  const money=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:2}).format(n);
- return <form action={formAction} noValidate onSubmit={e=>{if(!valid||pending)e.preventDefault();}}>
-  <input type="hidden" name="requestKey" value={requestKey}/>
+ if(result.groupId)return <div className="purchase-form"><div className="success-notice purchase-success" role="status"><strong>Pembelian berhasil tersimpan.</strong><p>Nomor referensi: {result.groupId}. Jangan input ulang transaksi yang sama. Pembayaran dan QC telah dicatat sesuai isian.</p><div className="purchase-success-actions"><a className="primary-button" href="/procurement">Buat pembelian baru</a><a className="primary-button" href={"/procurement#purchase-"+result.groupId}>Lihat transaksi</a><a className="primary-button" href="/cash">Lihat saldo kas</a></div></div></div>;
+ return <form className="purchase-form" action={formAction} noValidate onSubmit={e=>{if(!valid||pending)e.preventDefault();}}>
+  <input type="hidden" name="requestKey" value={stableRequestKey}/>
   <input type="hidden" name="lines" value={JSON.stringify(lines)}/>
   <div className="form-grid">
    <label>Tanggal pembelian<input name="date" type="date" max={date} value={purchaseDate} onChange={e=>setPurchaseDate(e.target.value)} required/></label>
@@ -63,7 +66,7 @@ export function GoPurchaseComposer({suppliers,grades,prices,requestKey,date,avai
     <label>Harga beli / butir (Rp)<input required type="number" min="0.01" step="0.01" value={x.unitPrice} onChange={e=>update(i,{unitPrice:Number(e.target.value)})}/></label>
     <label>Lolos QC<input type="number" min="0" max={x.quantity} step="1" value={x.passed} onChange={e=>update(i,{passed:Number(e.target.value)})}/></label>
     <label>Afkir QC<input type="number" min="0" max={x.quantity} step="1" value={x.rejected} onChange={e=>update(i,{rejected:Number(e.target.value)})}/></label>
-    <p className="form-hint">Subtotal grade: <strong>{money(Math.round(x.unitPrice*100)*x.quantity/100)}</strong></p><button type="button" className="remove-line" disabled={lines.length===1} onClick={()=>setLines(a=>a.filter((_,j)=>j!==i))}>Hapus</button>
+    <p className="form-hint purchase-row-total">Subtotal grade: <strong>{money(Math.round(x.unitPrice*100)*x.quantity/100)}</strong></p><button type="button" className="remove-line" disabled={lines.length===1} onClick={()=>setLines(a=>a.filter((_,j)=>j!==i))}>Hapus</button>
    </div>)}
    <button className="primary-button" type="button" onClick={addLine} disabled={lines.length>=Math.min(15,grades.length)}>+ Tambah Grade Kelapa</button>
    <p className="form-hint">Total kelapa: <strong>{lines.reduce((n,x)=>n+x.quantity,0).toLocaleString("id-ID")} butir</strong> · {lines.length} rincian grade · {money(total)}</p>
@@ -73,12 +76,12 @@ export function GoPurchaseComposer({suppliers,grades,prices,requestKey,date,avai
   {(!canUse("SMALL")||!canUse("LARGE"))&&<p className="form-hint">{!canPay?"Belum ada kas yang dapat digunakan. Pembelian dan QC tetap bisa disimpan sebagai utang supplier. ":"Gunakan kas dengan saldo mencukupi, atau simpan sebagai utang supplier. "}{isOwner?<a href="/cash" target="_blank" rel="noopener noreferrer">Kelola saldo awal kas (tab baru)</a>:"Hubungi Owner untuk menetapkan saldo awal atau menambah dana."}</p>}
   <div className="form-grid"><label>Status pembayaran<select name="paymentStatus" value={status} onChange={e=>setStatus(e.target.value)} required><option value="" disabled>Pilih status pembayaran</option><option value="paid" disabled={!canPay}>Lunas</option><option value="partial" disabled={!canPay}>Dibayar sebagian</option><option value="unpaid">Belum dibayar (utang supplier)</option></select></label>
   {status==="partial"&&<label>Jumlah dibayar (Rp)<input type="number" min="0.01" step=".01" max={total} value={partial} onChange={e=>setPartial(Number(e.target.value))} required/></label>}
-  <label>Sumber dana<select disabled={!status||status==="unpaid"} value={status==="unpaid"?"NONE":wallet} onChange={e=>setWallet(e.target.value)}><option value="NONE" disabled>Belum ada pembayaran</option><option value="SMALL" disabled={!canUse("SMALL")}>Kas Kecil {available.SMALL===null?"— saldo awal belum ditetapkan":money(available.SMALL)}</option><option value="LARGE" disabled={!canUse("LARGE")}>Kas Besar {available.LARGE===null?"— saldo awal belum ditetapkan":money(available.LARGE)}</option><option value="BOTH" disabled={!canUse("SMALL")||!canUse("LARGE")}>Kombinasi kedua kas</option></select></label>{status&&status!=="unpaid"&&wallet==="BOTH"&&<label>Bagian Kas Kecil (Rp)<input type="number" min="0.01" step=".01" max={paid} value={split} onChange={e=>setSplit(Number(e.target.value))} required/></label>}
+  <label>Sumber dana<select disabled={status==="unpaid"||!canPay} value={status==="unpaid"?"NONE":wallet} onChange={e=>setWallet(e.target.value)}><option value="" disabled>Pilih sumber dana</option><option value="NONE" disabled>Belum ada pembayaran</option><option value="SMALL" disabled={!canUse("SMALL")}>Kas Kecil {available.SMALL===null?"— saldo awal belum ditetapkan":money(available.SMALL)}</option><option value="LARGE" disabled={!canUse("LARGE")}>Kas Besar {available.LARGE===null?"— saldo awal belum ditetapkan":money(available.LARGE)}</option><option value="BOTH" disabled={!canUse("SMALL")||!canUse("LARGE")}>Kombinasi kedua kas</option></select></label>{status&&status!=="unpaid"&&wallet==="BOTH"&&<label>Bagian Kas Kecil (Rp)<input type="number" min="0.01" step=".01" max={paid} value={split} onChange={e=>setSplit(Number(e.target.value))} required/></label>}
   <input type="hidden" name="smallPayment" value={small}/><input type="hidden" name="largePayment" value={large}/>
   <p className="form-hint wide">Kas Kecil: {money(small)} · Kas Besar: {money(large)} · Sisa utang: {money(Math.max(0,total-paid))}. Jangan input ulang di buku kas. Pembayaran memerlukan saldo awal kas terverifikasi.</p></div>
    {status!=="unpaid"&&suggestedWallet&&fundingError&&<button type="button" className="primary-button" onClick={()=>setWallet(suggestedWallet)}>Gunakan {suggestedWallet==="SMALL"?"Kas Kecil":"Kas Besar"} yang mencukupi</button>}
    {status!=="unpaid"&&paymentValid&&<p className="form-hint">Saldo setelah pembayaran: Kas Kecil {available.SMALL===null?"—":money(available.SMALL-small)} · Kas Besar {available.LARGE===null?"—":money(available.LARGE-large)}.</p>}
-   <p className="form-hint"><a href="/procurement#supplier-payments">Sudah pernah mencatat pembelian? Bayar utang supplier di sini, jangan input pembelian ulang.</a> · <a href="/cash#cash-topup">Tambah dana kas</a></p>
+   <div className="purchase-links"><a href="/procurement#supplier-payments">Lihat atau bayar utang supplier (jangan input ulang)</a><a href="/cash#cash-topup">Tambah dana kas</a></div>
   {result.error&&<p className="error-notice" role="alert">{result.error} Isian pembelian tetap tersedia; periksa dan coba lagi.</p>}
   {fundingError&&<p className="error-notice" role="alert">{fundingError} Ubah sumber dana/nominal atau pilih simpan sebagai utang jika memang belum dibayar.</p>}
   {status!=="unpaid"&&(fundingError||result.error)&&<button className="primary-button" type="button" disabled={pending} onClick={()=>setStatus("unpaid")}>Ubah menjadi Belum Dibayar</button>}

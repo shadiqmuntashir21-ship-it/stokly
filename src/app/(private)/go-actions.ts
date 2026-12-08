@@ -8,17 +8,18 @@ import {recordCombinedPurchase,registerVoidReceipt,createCashEntry,addInventoryA
 import {revalidatePath} from "next/cache";
 import {redirect} from "next/navigation";
 const s=(f:FormData,k:string)=>String(f.get(k)||"");
-export async function combinedPurchaseAction(_previous:{error:string},f:FormData):Promise<{error:string}>{
+export async function combinedPurchaseAction(_previous:{error:string;groupId:string|null},f:FormData):Promise<{error:string;groupId:string|null}>{
  const actor=await requireActor(["owner","admin"]);
- let lines:unknown;try{lines=JSON.parse(s(f,"lines"));}catch{return {error:"Grade tidak valid."};}
- if(!Array.isArray(lines))return {error:"Grade tidak valid."};
- try{await recordCombinedPurchase({
+ let lines:unknown;try{lines=JSON.parse(s(f,"lines"));}catch{return {error:"Grade tidak valid.",groupId:null};}
+ if(!Array.isArray(lines)||lines.some(x=>!x||typeof x!=="object"))return {error:"Grade tidak valid.",groupId:null};
+ let groupId:string;
+ try{groupId=await recordCombinedPurchase({
   requestKey:s(f,"requestKey"),supplierId:s(f,"supplierId"),date:s(f,"date"),note:s(f,"note"),paymentStatus:s(f,"paymentStatus"),smallPayment:Number(s(f,"smallPayment")),largePayment:Number(s(f,"largePayment")),
   lines:lines.map(x=>({gradeId:String(x.gradeId||""),quantity:Number(x.quantity),unitPrice:Number(x.unitPrice),
    passed:Number(x.passed),rejected:Number(x.rejected)}))
- },actor.id);}catch(error){return {error:error instanceof BusinessError?error.message:"Pembelian tidak dapat disimpan. Periksa isian dan coba kembali."};}
- revalidatePath("/cash");revalidatePath("/expenses");revalidatePath("/owner/finance");revalidatePath("/procurement");revalidatePath("/qc");revalidatePath("/production");revalidatePath("/dashboard");revalidatePath("/owner");
- redirect("/procurement?success=1");
+ },actor.id);}catch(error){if(!(error instanceof BusinessError)){const e=error as {name?:string;code?:string};console.error("KELAPA GO purchase save failed",{name:e?.name,code:e?.code,requestKey:s(f,"requestKey")});}return {error:error instanceof BusinessError?error.message:"Penyimpanan tidak terkonfirmasi. Periksa riwayat sebelum mengulang; gunakan isian yang sama untuk mencoba kembali.",groupId:null};}
+ try{for(const path of ["/cash","/expenses","/owner/finance","/qc","/production","/dashboard","/owner","/procurement"])revalidatePath(path);}catch{console.warn("KELAPA GO purchase saved; refresh failed",{groupId});}
+ return {error:"",groupId};
 }
 export async function dailyProductionAction(_f:FormData){
  await requireActor(["owner","admin"]);

@@ -46,7 +46,7 @@ export function CoconutConversionComposer({products,grades,expenses,requestKey,d
   <p className="form-hint">Rendemen per butir diproses: {values.used>0?(values.meat/values.used).toFixed(1):"—"} g daging · {values.used>0?(values.water/values.used).toFixed(1):"—"} mL air · {values.used>0?((qty["GO-SERUT"]||0)/values.used).toFixed(2):"—"} bungkus · {values.used>0?((qty["PRD-003"]||0)/values.used).toFixed(2):"—"} cup.</p></>}
   {expenses.length>0&&<details className="edit-detail"><summary>Alokasikan biaya produksi yang sudah dicatat (Owner)</summary>{expenses.map(e=><label key={e.id}><input type="checkbox" name="expenseId" value={e.id}/> {e.incurred_on} · {e.name} · {rupiah(Number(e.amount))} · {e.note}</label>)}</details>}
   <p className="form-hint">Biaya yang dipilih hanya dialokasikan ke HPP, tidak membuat pengeluaran atau transaksi kas baru. Biaya yang belum dicatat tidak termasuk HPP.</p>
-  <label>Catatan / alasan susut dan rusak<input name="note" value={note} onChange={e=>setNote(e.target.value)} maxLength={400} required={!!(values.damaged||values.meatLoss||values.waterLoss)}/></label>
+  <div className="form-grid"><label className="wide">Catatan / alasan susut dan rusak<input name="note" value={note} onChange={e=>setNote(e.target.value)} maxLength={400} required={!!(values.damaged||values.meatLoss||values.waterLoss)}/></label></div>
   <p className="form-hint">Potensi nilai jual batch: {priced?rupiah(potential):"Belum dapat dihitung — harga standar belum lengkap"}. Bukan pendapatan aktual.</p>
   {(state.error||error)&&<p role="alert" className="error-notice">{state.error||error}</p>}
   <SubmitButton className="primary-button" disabled={pending||!!error}>Simpan Produksi & Stok</SubmitButton>
