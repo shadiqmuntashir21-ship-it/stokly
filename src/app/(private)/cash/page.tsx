@@ -38,8 +38,15 @@ export default async function Cash({searchParams}:{searchParams:Promise<{success
    <p className="form-hint wide">Isi saldo sebelum transaksi operasional pertama; ketik 0 jika memang nol. Hanya dapat ditetapkan sekali. Tidak dianggap pendapatan.</p>
    <SubmitButton className="primary-button">Tetapkan saldo awal</SubmitButton>
   </form>)}
+  <p className="form-hint">Saldo awal hanya diisi sekali. Untuk mengisi ulang kas yang sudah aktif, gunakan Tambah Dana Kas di bawah, bukan mengisi saldo awal lagi.</p>
   <p className="form-hint">CASH masuk Kas Kecil, TF masuk Kas Besar. Jika saldo awal belum ditetapkan, hanya mutasi bersih yang pasti; jangan anggap sebagai saldo fisik.</p>
  </Panel>
+ <div id="cash-topup"><Panel title="Tambah Dana Kas" detail="Isi ulang Kas Kecil atau Kas Besar tanpa mengubah saldo awal"><form action={newCashEntryAction} className="form-grid">
+ <input type="hidden" name="requestKey" value={randomUUID()}/><input type="hidden" name="direction" value="IN"/><input type="hidden" name="category" value="TAMBAHAN DANA"/>
+ <label>Kas tujuan<select name="wallet" required defaultValue={wallets.find(w=>w.wallet==="SMALL"&&w.opening!==null)?.wallet??wallets.find(w=>w.opening!==null)?.wallet??""}>{wallets.map(w=><option key={w.wallet} value={w.wallet} disabled={w.opening===null}>{w.wallet==="SMALL"?"Kas Kecil":"Kas Besar"} — {w.balance===null?"Belum ditetapkan":rupiah(w.balance)}</option>)}</select></label>
+ <label>Tanggal<input type="date" name="date" defaultValue={today()} required/></label><RupiahField name="amount" label="Nominal tambahan dana (Rp)" requireEntry/>
+ <label>Keterangan sumber dana<input name="description" required minLength={5} maxLength={400} placeholder="Contoh: tambahan modal tunai dari Owner"/></label>
+ <p className="form-hint wide">Catat hanya dana yang benar-benar masuk dari luar kedua kas. Jangan catat perpindahan antar kas sebagai tambahan modal atau memasukkan kembali saldo lama.</p><SubmitButton className="primary-button" disabled={wallets.every(w=>w.opening===null)}>Simpan Tambahan Dana</SubmitButton></form></Panel></div>
  {periodError&&<p className="form-hint">{periodError}</p>}
  <CashReportPanel report={report} canBudget={actor.role==="owner"}/>
  <Panel title="Catat kas masuk / keluar"><form action={newCashEntryAction} className="form-grid">

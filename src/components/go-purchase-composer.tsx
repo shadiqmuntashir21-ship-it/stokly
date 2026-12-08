@@ -21,20 +21,34 @@ export function GoPurchaseComposer({suppliers,grades,prices,requestKey,date,avai
  const [lines,setLines]=useState<Line[]>([{gradeId:"",quantity:1,unitPrice:0,passed:0,rejected:0}]);
  const addLine=()=>setLines(a=>a.length<Math.min(15,grades.length)?[...a,{gradeId:"",quantity:1,unitPrice:0,passed:0,rejected:0}]:a);
  const update=(i:number,patch:Partial<Line>)=>setLines(a=>a.map((x,j)=>j===i?{...x,...patch}:x));
- const valid=supplier&&lines.length&&lines.every(x=>x.gradeId&&Number.isSafeInteger(x.quantity)&&x.quantity>0&&x.unitPrice>0&&
- Number.isSafeInteger(x.passed)&&x.passed>=0&&Number.isSafeInteger(x.rejected)&&x.rejected>=0&&x.passed+x.rejected<=x.quantity)&&new Set(lines.map(x=>x.gradeId)).size===lines.length;
+ const issues:string[]=[];
+ if(!supplier)issues.push("Pilih supplier.");
+ if(!purchaseDate||purchaseDate>date)issues.push("Tanggal pembelian wajib diisi dan tidak boleh melebihi hari ini.");
+ lines.forEach((x,i)=>{
+  const name="Grade "+(i+1);
+  if(!x.gradeId)issues.push(name+": pilih grade.");
+  if(!Number.isSafeInteger(x.quantity)||x.quantity<1||x.quantity>=10000000)issues.push(name+": jumlah masuk harus bilangan bulat positif di bawah 10 juta.");
+  if(!Number.isFinite(x.unitPrice)||x.unitPrice<=0||x.unitPrice>1e9||Math.abs(x.unitPrice*100-Math.round(x.unitPrice*100))>=0.01)issues.push(name+": harga per butir harus positif, maksimal dua angka desimal.");
+  if(!Number.isSafeInteger(x.passed)||x.passed<0||!Number.isSafeInteger(x.rejected)||x.rejected<0||x.passed+x.rejected>x.quantity)issues.push(name+": jumlah lolos + afkir tidak boleh melebihi jumlah masuk; gunakan bilangan bulat.");
+ });
+ if(new Set(lines.map(x=>x.gradeId).filter(Boolean)).size!==lines.filter(x=>x.gradeId).length)issues.push("Grade tidak boleh diulang.");
+ if(!status)issues.push("Pilih status pembayaran.");
  const total=lines.reduce((s,x)=>s+Math.round(x.unitPrice*100)*x.quantity,0)/100;
  const paid=status==="paid"?total:status==="partial"?partial:0;
  const small=status==="unpaid"?0:wallet==="SMALL"?paid:wallet==="BOTH"?split:0;
  const large=status==="unpaid"?0:wallet==="LARGE"?paid:wallet==="BOTH"?Math.round((paid-split)*100)/100:0;
  const fundingError=purchaseFundingError(available,small,large);
  const paymentValid=paymentSplitValid(status,total,small,large)&&!fundingError;
- const money=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:0}).format(n);
- return <form action={formAction}>
+ if(status&&!paymentValid&&!fundingError)issues.push("Nominal pembayaran tidak sesuai status dan total pembelian.");
+ if(fundingError)issues.push(fundingError);
+ const valid=issues.length===0;
+ const suggestedWallet=paid>0&&available.SMALL!==null&&available.SMALL>=paid?"SMALL":paid>0&&available.LARGE!==null&&available.LARGE>=paid?"LARGE":null;
+ const money=(n:number)=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:2}).format(n);
+ return <form action={formAction} noValidate onSubmit={e=>{if(!valid||pending)e.preventDefault();}}>
   <input type="hidden" name="requestKey" value={requestKey}/>
   <input type="hidden" name="lines" value={JSON.stringify(lines)}/>
   <div className="form-grid">
-   <label>Tanggal pembelian<input name="date" type="date" value={purchaseDate} onChange={e=>setPurchaseDate(e.target.value)} required/></label>
+   <label>Tanggal pembelian<input name="date" type="date" max={date} value={purchaseDate} onChange={e=>setPurchaseDate(e.target.value)} required/></label>
    <label>Supplier<select required name="supplierId" value={supplier} onChange={e=>{setSupplier(e.target.value);setLines(xs=>xs.map(x=>({...x,unitPrice:Number(prices.find(p=>p.supplier_id===e.target.value&&p.grade_id===x.gradeId)?.unit_price||0)})));}}>
     <option value="" disabled>Pilih supplier</option>{suppliers.filter(x=>x.active).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}
    </select></label>
@@ -62,12 +76,16 @@ export function GoPurchaseComposer({suppliers,grades,prices,requestKey,date,avai
   <label>Sumber dana<select disabled={!status||status==="unpaid"} value={status==="unpaid"?"NONE":wallet} onChange={e=>setWallet(e.target.value)}><option value="NONE" disabled>Belum ada pembayaran</option><option value="SMALL" disabled={!canUse("SMALL")}>Kas Kecil {available.SMALL===null?"— saldo awal belum ditetapkan":money(available.SMALL)}</option><option value="LARGE" disabled={!canUse("LARGE")}>Kas Besar {available.LARGE===null?"— saldo awal belum ditetapkan":money(available.LARGE)}</option><option value="BOTH" disabled={!canUse("SMALL")||!canUse("LARGE")}>Kombinasi kedua kas</option></select></label>{status&&status!=="unpaid"&&wallet==="BOTH"&&<label>Bagian Kas Kecil (Rp)<input type="number" min="0.01" step=".01" max={paid} value={split} onChange={e=>setSplit(Number(e.target.value))} required/></label>}
   <input type="hidden" name="smallPayment" value={small}/><input type="hidden" name="largePayment" value={large}/>
   <p className="form-hint wide">Kas Kecil: {money(small)} · Kas Besar: {money(large)} · Sisa utang: {money(Math.max(0,total-paid))}. Jangan input ulang di buku kas. Pembayaran memerlukan saldo awal kas terverifikasi.</p></div>
+   {status!=="unpaid"&&suggestedWallet&&fundingError&&<button type="button" className="primary-button" onClick={()=>setWallet(suggestedWallet)}>Gunakan {suggestedWallet==="SMALL"?"Kas Kecil":"Kas Besar"} yang mencukupi</button>}
+   {status!=="unpaid"&&paymentValid&&<p className="form-hint">Saldo setelah pembayaran: Kas Kecil {available.SMALL===null?"—":money(available.SMALL-small)} · Kas Besar {available.LARGE===null?"—":money(available.LARGE-large)}.</p>}
+   <p className="form-hint"><a href="/procurement#supplier-payments">Sudah pernah mencatat pembelian? Bayar utang supplier di sini, jangan input pembelian ulang.</a> · <a href="/cash#cash-topup">Tambah dana kas</a></p>
   {result.error&&<p className="error-notice" role="alert">{result.error} Isian pembelian tetap tersedia; periksa dan coba lagi.</p>}
   {fundingError&&<p className="error-notice" role="alert">{fundingError} Ubah sumber dana/nominal atau pilih simpan sebagai utang jika memang belum dibayar.</p>}
   {status!=="unpaid"&&(fundingError||result.error)&&<button className="primary-button" type="button" disabled={pending} onClick={()=>setStatus("unpaid")}>Ubah menjadi Belum Dibayar</button>}
   {status==="unpaid"&&<p className="form-hint">Tidak ada kas keluar saat penyimpanan. Bayar kemudian melalui Utang & pembayaran supplier setelah dana tersedia.</p>}
-  <div className="order-submit"><span><span className="small-muted">Total nilai pembelian</span><strong>{money(total)}</strong></span>
-   <SubmitButton className="primary-button" disabled={pending||!valid||!paymentValid}>{status==="unpaid"?"Simpan Pembelian + QC sebagai Utang":"Simpan Pembelian + QC"}</SubmitButton>
+  {!valid&&<div className="error-notice" role="status"><strong>Belum bisa disimpan:</strong><ul>{issues.map((issue,i)=><li key={i}>{issue}</li>)}</ul></div>}
+   <div className="order-submit"><span><span className="small-muted">Total nilai pembelian</span><strong>{money(total)}</strong></span>
+   <SubmitButton className="primary-button" disabled={pending||!valid}>{status==="unpaid"?"Simpan Pembelian + QC sebagai Utang":"Simpan Pembelian + QC"}</SubmitButton>
   </div>
   <p className="form-hint">QC boleh dicatat sebagian. Sisa masuk status belum QC dan dapat dilanjutkan di menu QC. Setiap grade mempunyai jumlah dan harga tersendiri.</p>
  </form>;

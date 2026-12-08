@@ -12,6 +12,7 @@ const groups:{title:string;items:NavItem[]}[]=[
  {title:"Beranda",items:[{href:"/dashboard",label:"Pekerjaan Hari Ini",icon:LayoutDashboard,roles:["owner","admin","marketing"]},{href:"/search",label:"Cari Semua Data",icon:Search,roles:["owner","admin","marketing"]}]},
  {title:"Pembelian & QC",items:[
   {href:"/procurement",label:"Pembelian Kelapa",icon:Sprout,roles:["owner","admin"]},
+  {href:"/procurement#supplier-payments",label:"Utang & Pembayaran Supplier",icon:WalletCards,roles:["owner","admin"]},
   {href:"/qc",label:"QC & Afkir",icon:ClipboardCheck,roles:["owner","admin"]}]},
  {title:"Produksi & Stok",items:[
   {href:"/production",label:"Produksi",icon:Factory,roles:["owner","admin"]},
@@ -19,7 +20,7 @@ const groups:{title:string;items:NavItem[]}[]=[
  {title:"Penjualan & Pengiriman",items:[
   {href:"/orders",label:"Order & Pengiriman",icon:ShoppingCart,roles:["owner","admin","marketing"]},
   {href:"/outlets",label:"Outlet",icon:Truck,roles:["owner","admin","marketing"]},
-  {href:"/cash",label:"Kas Kecil",icon:WalletCards,roles:["owner","admin"]},
+  {href:"/cash",label:"Kas Kecil & Kas Besar",icon:WalletCards,roles:["owner","admin"]},
   {href:"/inventory",label:"Inventaris & Keranjang",icon:Package,roles:["owner","admin"]}]},
  {title:"Pembayaran & Retur",items:[
   {href:"/invoices",label:"Kwitansi & Pembayaran",icon:FileText,roles:["owner","admin"]},
@@ -43,7 +44,7 @@ const ownerGroups:{title:string;items:NavItem[]}[]=[
   {href:"/owner/outlets",label:"Penjualan & Outlet",icon:Truck,roles:["owner"]},
   {href:"/owner/legacy",label:"Data Awal & Pivot GO",icon:ChartColumn,roles:["owner"]},
   {href:"/owner/finance",label:"Keuangan & HPP",icon:Calculator,roles:["owner"]},
-  {href:"/cash",label:"Kas Kecil",icon:WalletCards,roles:["owner"]},
+  {href:"/cash",label:"Kas Kecil & Kas Besar",icon:WalletCards,roles:["owner"]},
   {href:"/inventory",label:"Inventaris & Keranjang",icon:Package,roles:["owner"]},
   {href:"/reports",label:"Laporan Terpadu",icon:ChartColumn,roles:["owner"]},
   {href:"/closeout",label:"Tutup Buku Harian",icon:ClipboardList,roles:["owner"]}]},
@@ -58,6 +59,7 @@ const ownerGroups:{title:string;items:NavItem[]}[]=[
   {href:"/invoices",label:"Kwitansi & Pembayaran",icon:WalletCards,roles:["owner"]},
   {href:"/invoices/legacy",label:"Piutang GO (UNPAID)",icon:FileText,roles:["owner"]},
   {href:"/procurement",label:"Pembelian Kelapa",icon:Sprout,roles:["owner"]},
+  {href:"/procurement#supplier-payments",label:"Utang & Pembayaran Supplier",icon:WalletCards,roles:["owner"]},
   {href:"/qc",label:"QC & Afkir",icon:ClipboardCheck,roles:["owner"]},
   {href:"/production",label:"Produksi & Stok",icon:Factory,roles:["owner"]},
   {href:"/costing",label:"Alokasi HPP",icon:Calculator,roles:["owner"]},
