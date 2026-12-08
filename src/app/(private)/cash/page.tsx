@@ -40,7 +40,19 @@ export default async function Cash({searchParams}:{searchParams:Promise<{success
   </form>)}
   <p className="form-hint">CASH masuk Kas Kecil, TF masuk Kas Besar. Jika saldo awal belum ditetapkan, hanya mutasi bersih yang pasti; jangan anggap sebagai saldo fisik.</p>
  </Panel>
- {periodError&&<p className="form-hint">{periodError}</p>}
+ <div id="topup"><Panel title="Tambah dana kas" detail="Isi ulang Kas Kecil atau Kas Besar kapan pun dana benar-benar diterima">
+   <p className="form-hint">Gunakan untuk dana baru yang benar-benar masuk, bukan transfer antar kas atau koreksi saldo uji coba. Saldo awal tetap tersimpan; setiap tambahan dana masuk riwayat kas.</p>
+   {wallets.filter(w=>w.opening!==null).length>0?<form action={newCashEntryAction} className="form-grid">
+    <input type="hidden" name="requestKey" value={randomUUID()}/><input type="hidden" name="direction" value="IN"/><input type="hidden" name="category" value="TAMBAHAN DANA"/>
+    <label>Kas tujuan<select name="wallet" required defaultValue=""><option value="" disabled>Pilih kas tujuan</option>{wallets.filter(w=>w.opening!==null).map(w=><option key={w.wallet} value={w.wallet}>{w.wallet==="SMALL"?"Kas Kecil":"Kas Besar"} · {rupiah(w.balance||0)}</option>)}</select></label>
+    <label>Tanggal penerimaan<input type="date" name="date" defaultValue={today()} max={today()} required/></label>
+    <RupiahField name="amount" label="Nominal tambahan dana (Rp)" max={1000000000}/>
+    <label>Keterangan / sumber dana<input name="description" required minLength={5} maxLength={400} placeholder="Contoh: tambahan modal dari Owner"/></label>
+    <SubmitButton className="primary-button">Simpan Tambahan Dana</SubmitButton>
+   </form>:<p className="form-hint">Owner perlu menetapkan saldo awal sebelum kas dapat dipakai.</p>}
+   <p className="form-hint">Dana yang sudah dicatat melalui menu ini tidak perlu dimasukkan lagi di formulir kas masuk/keluar.</p>
+  </Panel></div>
+  {periodError&&<p className="form-hint">{periodError}</p>}
  <CashReportPanel report={report} canBudget={actor.role==="owner"}/>
  <Panel title="Catat kas masuk / keluar"><form action={newCashEntryAction} className="form-grid">
   <input name="requestKey" type="hidden" value={randomUUID()}/>
