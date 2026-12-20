@@ -16,7 +16,7 @@ export async function combinedPurchaseAction(_previous:{error:string;groupId:str
  try{groupId=await recordCombinedPurchase({
   requestKey:s(f,"requestKey"),supplierId:s(f,"supplierId"),date:s(f,"date"),note:s(f,"note"),paymentStatus:s(f,"paymentStatus"),smallPayment:Number(s(f,"smallPayment")),largePayment:Number(s(f,"largePayment")),
   lines:lines.map(x=>({gradeId:String(x.gradeId||""),quantity:Number(x.quantity),unitPrice:Number(x.unitPrice),
-   passed:Number(x.passed),rejected:Number(x.rejected)}))
+   passed:Number(x.quantity),rejected:0}))
  },actor.id);}catch(error){if(!(error instanceof BusinessError)){const e=error as {name?:string;code?:string};console.error("KELAPA GO purchase save failed",{name:e?.name,code:e?.code,requestKey:s(f,"requestKey")});}return {error:error instanceof BusinessError?error.message:"Penyimpanan tidak terkonfirmasi. Periksa riwayat sebelum mengulang; gunakan isian yang sama untuk mencoba kembali.",groupId:null};}
  try{for(const path of ["/cash","/expenses","/owner/finance","/qc","/production","/dashboard","/owner","/procurement"])revalidatePath(path);}catch{console.warn("KELAPA GO purchase saved; refresh failed",{groupId});}
  return {error:"",groupId};

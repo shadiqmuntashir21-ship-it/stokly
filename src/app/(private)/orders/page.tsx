@@ -9,12 +9,13 @@ import {PageHead,Panel,Empty,Notice,rupiah} from "@/components/ui";
 import {OrderComposer} from "@/components/order-composer";
 import {DispatchComposer} from "@/components/dispatch-composer";
 import {SubmitButton} from "@/components/submit-button";
-import {cancelDraftAction} from "../order-actions";
+import {cancelDraftAction,acceptOutletRequestAction} from "../order-actions";
+import {listOutletRequests} from "@/lib/outlet-portal";
 export const dynamic="force-dynamic";
 export default async function Orders({searchParams}:{searchParams:Promise<{success?:string;error?:string;repeat?:string;dispatch?:string;receipt?:string;order?:string;delivery?:string;q?:string}>}){
  const actor=await requireActor(["owner","admin","marketing"]);
  const params=await searchParams;
- const [products,outletList,orders,lines,ready]=await Promise.all([listProducts(),outlets(),listOrders(params.q||""),listOrderLines(),receiptNumberReady()]);
+ const [products,outletList,orders,lines,ready,requests]=await Promise.all([listProducts(),outlets(),listOrders(params.q||""),listOrderLines(),receiptNumberReady(),listOutletRequests()]);
  const remaining=lines.filter(x=>x.quantity>x.shipped);
  const original=orders.find(o=>o.id===params.repeat);
  const repeat=original?await query<{productId:string;quantity:number}>("SELECT product_id::text AS \"productId\",quantity FROM customer_order_items WHERE order_id=$1 ORDER BY id",[original.id]):[];
@@ -25,6 +26,7 @@ export default async function Orders({searchParams}:{searchParams:Promise<{succe
  {params.receipt&&/^\d{7}$/.test(params.receipt)&&<p className="success-notice" role="status"><strong>Order tersimpan! Nomor nota: {params.receipt}</strong> — simpan nomor ini untuk referensi pengiriman. {actor.role!=="marketing"&&params.order&&/^[a-f0-9-]{36}$/i.test(params.order)&&<Link href={"/receipts/"+params.order+"/print"}>Lihat / cetak bukti pesanan →</Link>}</p>}
  {!ready&&actor.role==="owner"&&<p className="form-hint">Nomor kwitansi belum diaktifkan. <Link href="/settings/receipts">Aktifkan penomoran di Pengaturan Owner</Link> setelah memeriksa spreadsheet dan buku fisik.</p>}
  {params.delivery&&/^[a-f0-9-]{36}$/i.test(params.delivery)&&<p className="success-notice" role="status">Pengiriman dicatat. <Link href={"/invoices/notes/"+params.delivery+"/print"}>Lihat / cetak kwitansi pengiriman →</Link></p>}
+ {actor.role!=="marketing"&&<Panel title="Pesanan Masuk dari Aplikasi Outlet" detail={requests.filter(r=>r.status==="new").length+" pesanan baru"}>{requests.length===0?<Empty label="pesanan aplikasi outlet"/>:<div className="table-wrap"><table><thead><tr><th>Waktu</th><th>Outlet</th><th>Jadwal</th><th>Jumlah</th><th>Nominal</th><th>Status</th><th>Tindakan</th></tr></thead><tbody>{requests.map(r=><tr key={r.id}><td>{new Date(r.created_at).toLocaleString("id-ID",{timeZone:"Asia/Makassar"})}</td><td>{r.outlet}</td><td>{r.desired_delivery||"—"}</td><td>{r.items}</td><td>{rupiah(r.total)}</td><td>{r.status}</td><td>{r.status==="new"?<form action={acceptOutletRequestAction}><input type="hidden" name="requestId" value={r.id}/><SubmitButton className="primary-button">Terbitkan Nota</SubmitButton></form>:"Sudah diproses"}</td></tr>)}</tbody></table></div>}</Panel>}
  <Panel title={original?"Salin order sebelumnya":"Order Baru"} detail="Nomor nota 7 digit langsung muncul setelah order berhasil disimpan">
   <OrderComposer products={products} outlets={outletList} requestKey={randomUUID()} canOverride={actor.role!=="marketing"} numberReady={ready} initialOutlet={initialOutlet||""} initialItems={initialItems}/>
  </Panel>

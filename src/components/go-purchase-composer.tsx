@@ -6,7 +6,7 @@ import {SubmitButton} from "@/components/submit-button";
 type Grade={id:string;name:string;code:string};
 type Supplier={id:string;name:string;active:boolean};
 type LastPrice={supplier_id:string;grade_id:string;unit_price:string};
-type Line={gradeId:string;quantity:number;unitPrice:number;passed:number;rejected:number};
+type Line={gradeId:string;quantity:number;unitPrice:number};
 export function GoPurchaseComposer({suppliers,grades,prices,requestKey,date,available,isOwner}:{suppliers:Supplier[];grades:Grade[];prices:LastPrice[];requestKey:string;date:string;available:CashAvailability;isOwner:boolean}){
  const [supplier,setSupplier]=useState("");
  const canUse=(wallet:keyof CashAvailability)=>available[wallet]!==null&&Number(available[wallet])>0;
@@ -19,8 +19,8 @@ export function GoPurchaseComposer({suppliers,grades,prices,requestKey,date,avai
  const [wallet,setWallet]=useState("");
  const [partial,setPartial]=useState(0);
  const [split,setSplit]=useState(0);
- const [lines,setLines]=useState<Line[]>([{gradeId:"",quantity:1,unitPrice:0,passed:0,rejected:0}]);
- const addLine=()=>setLines(a=>a.length<Math.min(15,grades.length)?[...a,{gradeId:"",quantity:1,unitPrice:0,passed:0,rejected:0}]:a);
+ const [lines,setLines]=useState<Line[]>([{gradeId:"",quantity:1,unitPrice:0}]);
+ const addLine=()=>setLines(a=>a.length<Math.min(15,grades.length)?[...a,{gradeId:"",quantity:1,unitPrice:0}]:a);
  const update=(i:number,patch:Partial<Line>)=>setLines(a=>a.map((x,j)=>j===i?{...x,...patch}:x));
  const issues:string[]=[];
  if(!supplier)issues.push("Pilih supplier.");
@@ -30,7 +30,6 @@ export function GoPurchaseComposer({suppliers,grades,prices,requestKey,date,avai
   if(!x.gradeId)issues.push(name+": pilih grade.");
   if(!Number.isSafeInteger(x.quantity)||x.quantity<1||x.quantity>=10000000)issues.push(name+": jumlah masuk harus bilangan bulat positif di bawah 10 juta.");
   if(!Number.isFinite(x.unitPrice)||x.unitPrice<=0||x.unitPrice>1e9||Math.abs(x.unitPrice*100-Math.round(x.unitPrice*100))>=0.01)issues.push(name+": harga per butir harus positif, maksimal dua angka desimal.");
-  if(!Number.isSafeInteger(x.passed)||x.passed<0||!Number.isSafeInteger(x.rejected)||x.rejected<0||x.passed+x.rejected>x.quantity)issues.push(name+": jumlah lolos + afkir tidak boleh melebihi jumlah masuk; gunakan bilangan bulat.");
  });
  if(new Set(lines.map(x=>x.gradeId).filter(Boolean)).size!==lines.filter(x=>x.gradeId).length)issues.push("Grade tidak boleh diulang.");
  if(!status)issues.push("Pilih status pembayaran.");
@@ -64,14 +63,12 @@ export function GoPurchaseComposer({suppliers,grades,prices,requestKey,date,avai
     </select></label>
     <label>Jumlah masuk<input required type="number" min="1" step="1" value={x.quantity} onChange={e=>update(i,{quantity:Number(e.target.value)})}/></label>
     <label>Harga beli / butir (Rp)<input required type="number" min="0.01" step="0.01" value={x.unitPrice} onChange={e=>update(i,{unitPrice:Number(e.target.value)})}/></label>
-    <label>Lolos QC<input type="number" min="0" max={x.quantity} step="1" value={x.passed} onChange={e=>update(i,{passed:Number(e.target.value)})}/></label>
-    <label>Afkir QC<input type="number" min="0" max={x.quantity} step="1" value={x.rejected} onChange={e=>update(i,{rejected:Number(e.target.value)})}/></label>
     <p className="form-hint purchase-row-total">Subtotal grade: <strong>{money(Math.round(x.unitPrice*100)*x.quantity/100)}</strong></p><button type="button" className="remove-line" disabled={lines.length===1} onClick={()=>setLines(a=>a.filter((_,j)=>j!==i))}>Hapus</button>
    </div>)}
    <button className="primary-button" type="button" onClick={addLine} disabled={lines.length>=Math.min(15,grades.length)}>+ Tambah Grade Kelapa</button>
    <p className="form-hint">Total kelapa: <strong>{lines.reduce((n,x)=>n+x.quantity,0).toLocaleString("id-ID")} butir</strong> · {lines.length} rincian grade · {money(total)}</p>
   </div>
-  <div className="form-grid"><label className="wide">Catatan / alasan afkir<input name="note" value={note} onChange={e=>setNote(e.target.value)} maxLength={400} placeholder="Contoh: sebagian masih perlu QC atau kondisi kelapa masuk"/></label></div>
+  <div className="form-grid"><label className="wide">Catatan penerimaan<input name="note" value={note} onChange={e=>setNote(e.target.value)} maxLength={400} placeholder="Contoh: kondisi kiriman atau keterangan supplier"/></label></div>
   <div className="metrics-grid">{(["SMALL","LARGE"] as const).map(w=><section className="metric" key={w}><div className="metric-label">{w==="SMALL"?"Kas Kecil":"Kas Besar"} · saldo tersedia</div><strong>{available[w]===null?"Belum ditetapkan":money(available[w]!)}</strong></section>)}</div>
   {(!canUse("SMALL")||!canUse("LARGE"))&&<p className="form-hint">{!canPay?"Belum ada kas yang dapat digunakan. Pembelian dan QC tetap bisa disimpan sebagai utang supplier. ":"Gunakan kas dengan saldo mencukupi, atau simpan sebagai utang supplier. "}{isOwner?<a href="/cash" target="_blank" rel="noopener noreferrer">Kelola saldo awal kas (tab baru)</a>:"Hubungi Owner untuk menetapkan saldo awal atau menambah dana."}</p>}
   <div className="form-grid"><label>Status pembayaran<select name="paymentStatus" value={status} onChange={e=>setStatus(e.target.value)} required><option value="" disabled>Pilih status pembayaran</option><option value="paid" disabled={!canPay}>Lunas</option><option value="partial" disabled={!canPay}>Dibayar sebagian</option><option value="unpaid">Belum dibayar (utang supplier)</option></select></label>
@@ -90,6 +87,6 @@ export function GoPurchaseComposer({suppliers,grades,prices,requestKey,date,avai
    <div className="order-submit"><span><span className="small-muted">Total nilai pembelian</span><strong>{money(total)}</strong></span>
    <SubmitButton className="primary-button" disabled={pending||!valid}>{status==="unpaid"?"Simpan Pembelian + QC sebagai Utang":"Simpan Pembelian + QC"}</SubmitButton>
   </div>
-  <p className="form-hint">QC boleh dicatat sebagian. Sisa masuk status belum QC dan dapat dilanjutkan di menu QC. Setiap grade mempunyai jumlah dan harga tersendiri.</p>
+  <p className="form-hint">Pemilihan grade pada saat supplier datang adalah hasil QC final. Seluruh jumlah pada tiap baris langsung masuk ke stok grade tersebut dan tidak perlu diperiksa ulang.</p>
  </form>;
 }
