@@ -4,6 +4,7 @@ import {requireActor} from "@/lib/access";
 import {createOrder,dispatchOrder,payOrder,updatePhysicalReceipt,updateOrderDraft,cancelOrderDraft} from "@/lib/order-operations";
 import {revalidatePath} from "next/cache";
 import {redirect} from "next/navigation";
+import {acceptOutletRequest} from "@/lib/outlet-portal";
 const s=(f:FormData,k:string)=>String(f.get(k)||"");
 const n=(f:FormData,k:string)=>Number(f.get(k));
 export async function createOrderAction(f:FormData){
@@ -53,4 +54,7 @@ export async function cancelDraftAction(f:FormData){
  if(s(f,"confirm")!=="on"&&s(f,"confirm")!=="1")redirect("/orders/"+id+"?error=Konfirmasi%20pembatalan%20wajib");
  await safeWrite("/orders/"+id,()=>cancelOrderDraft(id,s(f,"reason"),actor.id));
  for(const p of ["/orders","/orders/"+id,"/invoices","/owner","/owner/archive"])revalidatePath(p);redirect(s(f,"returnToList")==="1"?"/orders?success=1":"/orders/"+id+"?success=1");
+}
+export async function acceptOutletRequestAction(f:FormData){
+ const actor=await requireActor(["owner","admin"]);await safeWrite("/orders",()=>acceptOutletRequest(s(f,"requestId"),actor.id));revalidatePath("/orders");revalidatePath("/invoices");redirect("/orders?success=1");
 }

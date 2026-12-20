@@ -66,6 +66,14 @@ export async function setProductPrice(productId:string,price:number,reason:strin
    await c.query("INSERT INTO activity_logs(actor_id,action,entity,entity_id) VALUES($1,'product.price','product',$2)",[actor,productId]);
  });
 }
+export async function setOutletProductPrice(outletId:string,productId:string,price:number,reason:string,actor:string){
+ if(!/^[a-f0-9-]{36}$/i.test(outletId)||!/^[a-f0-9-]{36}$/i.test(productId)||!money(price)||price<=0||reason.trim().length<5)throw new BusinessError("Outlet, produk, harga, atau alasan tidak valid.");
+ await transaction(async c=>{
+  const valid=await c.query("SELECT 1 FROM outlets o,products p WHERE o.id=$1 AND o.active=true AND p.id=$2 AND p.active=true",[outletId,productId]);if(!valid.rowCount)throw new BusinessError("Outlet atau produk tidak aktif.");
+  await c.query("INSERT INTO product_price_history(product_id,outlet_id,price,reason,created_by) VALUES($1,$2,$3,$4,$5)",[productId,outletId,price,clean(reason,400),actor]);
+  await c.query("INSERT INTO activity_logs(actor_id,action,entity,entity_id) VALUES($1,'outlet.price','outlet',$2)",[actor,outletId]);
+ });
+}
 export async function correctStock(productId:string,expected:number,actual:number,reason:string,actor:string){
  if(!quantity(expected)||!quantity(actual)||reason.trim().length<5)throw new BusinessError("Jumlah dan alasan koreksi tidak valid.");
  await transaction(async c=>{

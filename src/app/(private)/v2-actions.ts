@@ -3,7 +3,8 @@ import {safeWrite} from "@/lib/safe-action";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireActor } from "@/lib/access";
-import {saveProduct,setProductPrice,correctStock,archiveProduct,saveSupplier,archiveSupplier,saveOutlet,archiveOutlet,createOutletGroup,deleteOutlet} from "@/lib/v2-master";
+import {saveProduct,setProductPrice,correctStock,archiveProduct,saveSupplier,archiveSupplier,saveOutlet,archiveOutlet,createOutletGroup,deleteOutlet,setOutletProductPrice} from "@/lib/v2-master";
+import {rotateOutletOrderLink} from "@/lib/outlet-portal";
 const v=(f:FormData,k:string)=>String(f.get(k)||"");
 const n=(f:FormData,k:string)=>Number(f.get(k));
 export async function productSave(f:FormData){
@@ -55,4 +56,10 @@ export async function outletDelete(f:FormData){
  if(v(f,"confirm")!=="1")redirect("/outlets?error=Konfirmasi%20hapus%20wajib");
  await safeWrite("/outlets",()=>deleteOutlet(v(f,"id"),a.id));
  revalidatePath("/outlets");revalidatePath("/owner/outlets");redirect("/outlets?success=1");
+}
+export async function outletPriceSave(f:FormData){
+ const a=await requireActor(["owner","admin"]);await safeWrite("/outlets",()=>setOutletProductPrice(v(f,"outletId"),v(f,"productId"),n(f,"price"),v(f,"reason"),a.id));revalidatePath("/outlets");redirect("/outlets?success=1");
+}
+export async function outletLinkRotate(f:FormData){
+ const a=await requireActor(["owner","admin"]);const token=await safeWrite("/outlets",()=>rotateOutletOrderLink(v(f,"outletId"),a.id));redirect("/outlets?portal="+encodeURIComponent(token));
 }
